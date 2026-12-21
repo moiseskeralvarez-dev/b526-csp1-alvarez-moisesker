@@ -1,10 +1,10 @@
 package com.joysistvi.recordingapp;
 
-import com.joysistvi.recordingapp.cliview.AlbumView;
-import com.joysistvi.recordingapp.cliview.ArtistView;
-import com.joysistvi.recordingapp.cliview.SongView;
-import com.joysistvi.recordingapp.cliview.PlaylistView;
-import com.joysistvi.recordingapp.cliview.UserView;
+import com.joysistvi.recordingapp.view.AlbumView;
+import com.joysistvi.recordingapp.view.ArtistView;
+import com.joysistvi.recordingapp.view.SongView;
+import com.joysistvi.recordingapp.view.PlaylistView;
+import com.joysistvi.recordingapp.view.UserView;
 import com.joysistvi.recordingapp.config.DbConnection;
 import com.joysistvi.recordingapp.model.User;
 import com.joysistvi.recordingapp.repository.AlbumRepository;
@@ -29,6 +29,7 @@ import com.joysistvi.recordingapp.service.UserService;
 import com.joysistvi.recordingapp.service.UserServiceImpl;
 
 import java.util.Scanner;
+import java.util.NoSuchElementException;
 
 // Starting point
 public class App {
@@ -72,7 +73,7 @@ public class App {
 
         PlaylistRepository playlistRepository = new PlaylistRepositoryImpl(db);
         PlaylistService playlistService = new PlaylistServiceImpl(playlistRepository);
-        PlaylistView playlistView = new PlaylistView(playlistService, scanner);
+        PlaylistView playlistView = new PlaylistView(playlistService, songService, scanner);
 
         // 4. Wire User (Repository -> Service -> View)
         UserRepository userRepository = new UserRepositoryImpl(db);
@@ -80,8 +81,13 @@ public class App {
         UserView userView = new UserView(userService, scanner);
 
         App app = new App(scanner, userView, artistView, albumView, songView, playlistView);
-        app.run();
-        scanner.close();
+        try {
+            app.run();
+        } catch (NoSuchElementException e) {
+            System.out.println("\nInput stream closed. Exiting Recording Studio App.");
+        } finally {
+            scanner.close();
+        }
     }
 
     public void run() {
@@ -116,6 +122,8 @@ public class App {
             System.out.println("\n=== USER DASHBOARD ===");
             System.out.println("1. Browse Artists, Albums, Songs");
             System.out.println("2. Search Songs");
+            System.out.println("3. Manage Playlist");
+            System.out.println("4. Add / Remove Songs in Playlist");
             System.out.println("0. Logout");
 
             int choice = promptForInt("Choice: ");
@@ -126,6 +134,14 @@ public class App {
                     clearScreen();
                     songView.promptSearchSongs();
                     pressEnterToContinue();
+                }
+                case 3 -> {
+                    clearScreen();
+                    playlistView.handleUserMenu(currentUser.getId());
+                }
+                case 4 -> {
+                    clearScreen();
+                    playlistView.handleManageSongsInPlaylist(currentUser.getId());
                 }
                 case 0 -> {
                     clearScreen();
@@ -192,7 +208,10 @@ public class App {
                 case 4 -> playlistView.handleMenu();
                 case 5 -> userView.handleMenu();
                 case 0 -> { return; }
-                default -> System.out.println("Invalid choice. Please try again.");
+                default -> {
+                    System.out.println("Invalid choice. Please try again.");
+                    pressEnterToContinue();
+                }
             }
         }
     }
@@ -200,12 +219,14 @@ public class App {
     private User showAuthMenuAndAuthenticate() {
         clearScreen();
         while (true) {
+            clearScreen();
             System.out.println("\n=== RECORDING STUDIO APP ===");
             System.out.println("1. Login");
             System.out.println("2. Register Account");
             System.out.println("3. Exit");
 
             int choice = promptForInt("Choose an option: ");
+            clearScreen();
 
             switch (choice) {
                 case 1:
